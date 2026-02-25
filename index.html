@@ -1,0 +1,1454 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>大明1566：官场浮沉录</title>
+    <style>
+        /* --- 核心变量与基础设置 --- */
+        :root {
+            --bg-color: #1a1815; /* 深褐背景 */
+            --paper-color: #e8dcb9; /* 宣纸色 */
+            --paper-dark: #cbb382;
+            --text-color: #2b2216; /* 墨色 */
+            --accent-gold: #d4af37; /* 帝王黄 */
+            --accent-red: #8f1e1e; /* 朱红 */
+            --border-color: #4a3c31;
+            --highlight: #bfa46f;
+            --font-main: "Songti SC", "Noto Serif SC", "STSong", "SimSun", serif;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-color);
+            background-image: radial-gradient(circle at center, #2c251e 0%, #1a1815 100%);
+            color: var(--text-color);
+            font-family: var(--font-main);
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* --- 通用UI组件 --- */
+        .container {
+            width: 100%;
+            max-width: 900px; /* 扩大宽度适应4列布局 */
+            height: 100vh;
+            max-height: 100vh;
+            background: var(--paper-color);
+            position: relative;
+            box-shadow: 0 0 50px rgba(0,0,0,0.8);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            border-left: 4px solid var(--accent-gold);
+            border-right: 4px solid var(--accent-gold);
+        }
+
+        /* 宣纸纹理叠加 */
+        .container::before {
+            content: "";
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background-image: url("data:image/svg+xml,%3Csvg width='100' height='100' viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.08'/%3E%3C/svg%3E");
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .btn {
+            background: var(--text-color);
+            color: var(--paper-color);
+            border: 2px solid var(--text-color);
+            padding: 10px 20px;
+            font-family: var(--font-main);
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.3s;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn:hover {
+            background: var(--accent-red);
+            border-color: var(--accent-red);
+            color: #fff;
+        }
+
+        .btn:active {
+            transform: scale(0.98);
+        }
+
+        /* --- 页面：开始/角色选择 --- */
+        #start-screen {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: var(--paper-color);
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            padding: 10px 15px;
+            overflow: hidden;
+        }
+
+        .title {
+            text-align: center;
+            font-size: 1.6rem;
+            color: var(--text-color);
+            margin-top: 8px;
+            margin-bottom: 5px;
+            text-shadow: 2px 2px 0px rgba(0,0,0,0.1);
+            border-bottom: 2px solid var(--accent-gold);
+            padding-bottom: 8px;
+        }
+
+        .subtitle {
+            text-align: center;
+            font-size: 0.85rem;
+            color: var(--accent-red);
+            margin-bottom: 8px;
+            font-weight: bold;
+        }
+
+        .loading-text {
+            text-align: center;
+            font-style: italic;
+            color: #666;
+            margin-bottom: 8px;
+            min-height: 1em;
+            font-size: 0.8rem;
+        }
+
+        .char-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 6px;
+            margin-bottom: 10px;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        .char-card {
+            border: 1px solid var(--text-color);
+            padding: 8px 5px;
+            cursor: pointer;
+            transition: transform 0.2s, background 0.2s;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .char-card:hover {
+            transform: translateY(-2px);
+            background: rgba(212, 175, 55, 0.1);
+            border-color: var(--accent-gold);
+        }
+
+        .char-card h3 {
+            margin: 0 0 3px 0;
+            color: var(--accent-red);
+            font-size: 0.85rem;
+        }
+
+        .char-card p {
+            margin: 0;
+            font-size: 0.65rem;
+            color: #555;
+            line-height: 1.2;
+        }
+
+        /* --- 页面：游戏主界面 --- */
+        #game-screen {
+            display: none; /* 初始隐藏 */
+            flex: 1;
+            flex-direction: column;
+            z-index: 5;
+            height: 100%;
+        }
+
+        /* 顶部信息 */
+        .header {
+            padding: 10px 15px;
+            background: var(--text-color);
+            color: var(--accent-gold);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 3px solid var(--accent-gold);
+            box-shadow: 0 2px 5px rgba(0,0,0,0.3);
+        }
+
+        .header span {
+            font-weight: bold;
+        }
+
+        /* 中部事件区（卷轴） */
+        .event-area {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            background: rgba(255,255,255,0.2);
+            margin: 10px;
+            border: 1px solid rgba(0,0,0,0.1);
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.05);
+            display: flex;
+            flex-direction: column;
+            justify-content: center; /* 内容垂直居中 */
+            position: relative;
+        }
+
+        .event-text {
+            font-size: 1.1rem;
+            line-height: 1.8;
+            margin-bottom: 20px;
+            min-height: 60px;
+        }
+
+        .cursor::after {
+            content: '|';
+            animation: blink 1s infinite;
+        }
+
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0; }
+        }
+
+        /* 选项区 */
+        .options-area {
+            padding: 0 20px 10px 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .option-btn {
+            background: transparent;
+            border: 1px solid var(--text-color);
+            color: var(--text-color);
+            padding: 12px;
+            text-align: left;
+            position: relative;
+            transition: all 0.2s;
+        }
+
+        .option-btn:hover {
+            background: var(--text-color);
+            color: var(--paper-color);
+        }
+
+        .option-btn.disabled {
+            opacity: 0.5;
+            pointer-events: none;
+            text-decoration: line-through;
+        }
+
+        /* 属性预览 Tooltip */
+        .stat-preview {
+            position: absolute;
+            right: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 0.8rem;
+            opacity: 0;
+            transition: opacity 0.2s;
+            pointer-events: none;
+        }
+        .option-btn:hover .stat-preview {
+            opacity: 1;
+        }
+        .val-up { color: #c0392b; } /* 红 */
+        .val-down { color: #27ae60; } /* 绿 */
+
+        /* 底部属性条 */
+        .stats-panel {
+            background: var(--text-color);
+            padding: 10px 15px;
+            border-top: 3px solid var(--accent-gold);
+        }
+
+        .stat-row {
+            display: flex;
+            align-items: center;
+            margin-bottom: 5px;
+            font-size: 0.85rem;
+            color: var(--paper-color);
+            position: relative; /* For floating text anchor */
+        }
+
+        .stat-label {
+            width: 40px;
+            flex-shrink: 0;
+        }
+
+        .progress-bg {
+            flex: 1;
+            height: 8px;
+            background: #444;
+            border-radius: 4px;
+            overflow: hidden;
+            margin: 0 10px;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: var(--accent-gold);
+            width: 0%;
+            transition: width 0.5s ease-out;
+        }
+
+        .stat-value {
+            width: 25px;
+            text-align: right;
+            font-family: monospace; /* 确保数字对齐 */
+        }
+
+        /* 飘字动画 */
+        .floating-text {
+            position: absolute;
+            font-weight: bold;
+            font-size: 1rem;
+            animation: floatUp 1.5s forwards;
+            pointer-events: none;
+            z-index: 100;
+            text-shadow: 1px 1px 0 #fff;
+        }
+
+        @keyframes floatUp {
+            0% { transform: translateY(0) scale(1); opacity: 1; }
+            100% { transform: translateY(-30px) scale(1.2); opacity: 0; }
+        }
+
+        /* 底部菜单 */
+        .menu-bar {
+            display: flex;
+            justify-content: space-around;
+            padding: 10px;
+            background: #222;
+        }
+
+        .menu-btn {
+            background: none;
+            border: none;
+            color: #888;
+            font-size: 0.8rem;
+            cursor: pointer;
+            padding: 5px 10px;
+        }
+        .menu-btn:hover, .menu-btn.active {
+            color: var(--accent-gold);
+            border-bottom: 1px solid var(--accent-gold);
+        }
+
+        /* --- 弹窗/模态框 --- */
+        .modal {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.85);
+            z-index: 20;
+            display: none; /* JS控制显示 */
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .modal-content {
+            background: var(--paper-color);
+            padding: 20px;
+            width: 100%;
+            max-height: 90%;
+            overflow-y: auto;
+            border: 2px solid var(--accent-gold);
+            position: relative;
+        }
+
+        .modal-header {
+            font-size: 1.5rem;
+            color: var(--accent-red);
+            border-bottom: 1px solid var(--text-color);
+            margin-bottom: 15px;
+            padding-bottom: 5px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .close-btn {
+            cursor: pointer;
+            color: var(--text-color);
+            font-size: 1.5rem;
+            line-height: 1.5rem;
+        }
+
+        .info-section h4 { color: var(--accent-red); margin-top: 15px; margin-bottom: 5px; border-left: 3px solid var(--accent-gold); padding-left: 8px; }
+        .info-section p, .info-section li { font-size: 0.9rem; line-height: 1.6; color: #444; }
+        .info-section ul { padding-left: 20px; }
+
+        /* SVG 流程图容器 */
+        .faction-svg-container {
+            width: 100%;
+            height: auto;
+            margin: 10px 0;
+            border: 1px solid #ccc;
+        }
+
+        /* 响应式调整 */
+        @media (max-width: 400px) {
+            .char-grid { grid-template-columns: 1fr; }
+            .title { font-size: 1.8rem; }
+            .stats-panel { padding: 5px 10px; }
+            .stat-row { margin-bottom: 2px; }
+        }
+
+        /* 隐藏元素 */
+        .hidden { display: none !important; }
+
+        /* 结果解释面板样式 */
+        .result-explanation {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0.8);
+            background: linear-gradient(135deg, #2a2018 0%, #1a1410 100%);
+            border: 2px solid var(--accent-gold);
+            border-radius: 12px;
+            padding: 20px 25px;
+            z-index: 100;
+            opacity: 0;
+            transition: all 0.3s ease;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.6), inset 0 1px 0 rgba(201,168,76,0.2);
+            max-width: 90%;
+            text-align: center;
+        }
+        .result-explanation.show {
+            opacity: 1;
+            transform: translate(-50%, -50%) scale(1);
+        }
+        .explanation-header {
+            color: var(--accent-gold);
+            font-size: 1.1rem;
+            font-weight: bold;
+            margin-bottom: 12px;
+            border-bottom: 1px solid rgba(201,168,76,0.3);
+            padding-bottom: 8px;
+        }
+        .explanation-choice {
+            color: #fff;
+            font-size: 1rem;
+            margin-bottom: 10px;
+            font-style: italic;
+        }
+        .explanation-effects {
+            color: #e74c3c;
+            font-size: 0.95rem;
+            font-weight: bold;
+            margin-bottom: 12px;
+            padding: 8px;
+            background: rgba(0,0,0,0.3);
+            border-radius: 6px;
+        }
+        .explanation-reason {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            line-height: 1.6;
+            margin-bottom: 10px;
+            text-align: left;
+        }
+        .explanation-hint {
+            color: rgba(201,168,76,0.6);
+            font-size: 0.75rem;
+            margin-top: 8px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <!-- 开局/角色选择界面 -->
+    <div id="start-screen">
+        <h1 class="title">大明1566<br><span style="font-size:0.6em; color:var(--text-color); font-weight:normal;">官场浮沉录</span></h1>
+        <div class="subtitle">网页RPG文字游戏</div>
+        <div class="loading-text" id="loading-text">嘉靖：「朕的江山，朕的子民，都是朕的棋子。」</div>
+        
+        <div style="text-align:center; margin-bottom:10px; color:#666;">请选择你的出身：</div>
+        
+        <div class="char-grid" id="char-selection">
+            <!-- JS 生成角色卡片 -->
+        </div>
+
+        <div id="talent-display" style="text-align:center; margin: 8px 0; min-height: 30px; color: var(--accent-red); font-size:0.85rem; flex-shrink:0;">
+            <!-- 随机天赋显示 -->
+        </div>
+
+        <div style="flex-shrink:0; padding-bottom:10px;">
+            <button class="btn" id="start-btn" style="width:100%; display:none; padding:10px; font-size:1rem; background:var(--accent-red); border-color:var(--accent-red); color:#fff;" onclick="startGame()">步入官场</button>
+            <div style="margin-top:8px; text-align:center;">
+                <button class="btn" style="background:transparent; border-color:#999; color:#666; font-size:0.75rem; padding:4px 8px;" onclick="showModal('info-modal')">玩法说明</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 游戏主界面 -->
+    <div id="game-screen">
+        <div class="header">
+            <span id="game-time">嘉靖三十九年·冬</span>
+            <span id="player-title">九品芝麻官</span>
+        </div>
+
+        <div class="event-area" id="event-container">
+            <div class="event-text" id="event-text"></div>
+        </div>
+
+        <div class="options-area" id="options-container">
+            <!-- JS 生成选项 -->
+        </div>
+
+        <div class="stats-panel" id="stats-container">
+            <!-- JS 生成属性条 -->
+        </div>
+
+        <div class="menu-bar">
+            <button class="menu-btn" onclick="showModal('info-modal')">情报</button>
+            <button class="menu-btn" onclick="showModal('log-modal')">日志</button>
+            <button class="menu-btn" onclick="saveGame()">存档</button>
+            <button class="menu-btn" onclick="loadGame()">读档</button>
+            <button class="menu-btn" onclick="resetGame()">重来</button>
+        </div>
+    </div>
+
+    <!-- 信息/说明弹窗 -->
+    <div id="info-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <span>官场生存指南</span>
+                <span class="close-btn" onclick="closeModal('info-modal')">×</span>
+            </div>
+            <div class="info-section" id="info-content">
+                <!-- 静态内容填充 -->
+                <h4>核心派系架构</h4>
+                <div class="faction-svg-container">
+                    <svg width="100%" viewBox="0 0 400 300" xmlns="http://www.w3.org/2000/svg">
+                        <!-- 中心：嘉靖 -->
+                        <rect x="150" y="20" width="100" height="40" fill="#d4af37" stroke="#2b2216" rx="5"/>
+                        <text x="200" y="45" font-family="serif" font-size="14" text-anchor="middle" fill="#2b2216">嘉靖帝 (皇权)</text>
+                        
+                        <!-- 左侧：严党 -->
+                        <rect x="30" y="100" width="90" height="30" fill="#8f1e1e" stroke="#2b2216" rx="3"/>
+                        <text x="75" y="120" font-family="serif" font-size="12" text-anchor="middle" fill="#fff">严党</text>
+                        <text x="75" y="140" font-family="serif" font-size="10" text-anchor="middle" fill="#2b2216">严嵩、严世蕃</text>
+
+                        <!-- 右侧：清流 -->
+                        <rect x="280" y="100" width="90" height="30" fill="#2c3e50" stroke="#2b2216" rx="3"/>
+                        <text x="325" y="120" font-family="serif" font-size="12" text-anchor="middle" fill="#fff">清流</text>
+                        <text x="325" y="140" font-family="serif" font-size="10" text-anchor="middle" fill="#2b2216">徐阶、高拱、张居正</text>
+
+                        <!-- 中间：实干派 -->
+                        <rect x="155" y="180" width="90" height="30" fill="#555" stroke="#2b2216" rx="3"/>
+                        <text x="200" y="200" font-family="serif" font-size="12" text-anchor="middle" fill="#fff">实干派</text>
+                        <text x="200" y="220" font-family="serif" font-size="10" text-anchor="middle" fill="#2b2216">胡宗宪、戚继光</text>
+
+                        <!-- 底部：孤臣 -->
+                        <rect x="155" y="250" width="90" height="30" fill="#fff" stroke="#2b2216" rx="3"/>
+                        <text x="200" y="270" font-family="serif" font-size="12" text-anchor="middle" fill="#2b2216">孤臣 (海瑞)</text>
+
+                        <!-- 连线 -->
+                        <line x1="200" y1="60" x2="75" y2="100" stroke="#2b2216" stroke-width="1"/>
+                        <line x1="200" y1="60" x2="325" y2="100" stroke="#2b2216" stroke-width="1"/>
+                        <line x1="200" y1="60" x2="200" y2="180" stroke="#2b2216" stroke-width="1" stroke-dasharray="4"/>
+                        <line x1="200" y1="210" x2="200" y2="250" stroke="#2b2216" stroke-width="1"/>
+                    </svg>
+                </div>
+
+                <h4>核心属性 (满分100)</h4>
+                <ul>
+                    <li><b>权势</b>：官职品级，0则罢官。</li>
+                    <li><b>圣眷</b>：皇帝信任，0则下狱。</li>
+                    <li><b>财富</b>：家族财产，0则家破。</li>
+                    <li><b>生命</b>：身体健康，0则死亡。</li>
+                    <li><b>声望</b>：名声，低则寸步难行。</li>
+                    <li><b>学识/谋略</b>：影响事件判断与策略。</li>
+                </ul>
+                <h4>游戏提示</h4>
+                <p>每回合代表一季。从嘉靖三十九年冬开始。倒严风暴即将来临，请谨慎站队。</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- 日志弹窗 -->
+    <div id="log-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <span>起居注</span>
+                <span class="close-btn" onclick="closeModal('log-modal')">×</span>
+            </div>
+            <div id="game-log" class="info-section" style="font-family: monospace; font-size: 0.85rem; color: #333;">
+                <!-- 动态日志 -->
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    // --- 游戏数据与状态 ---
+
+    const Factions = {
+        IMPERIAL: "皇权派",
+        YAN: "严党",
+        QING: "清流",
+        PRAGMATIC: "实干派",
+        LONELY: "孤臣",
+        NONE: "无"
+    };
+
+    const CharacterBackgrounds = [
+        { id: 1, name: "严府门生", title: "中书舍人", difficulty: "困难", stats: { power: 60, wealth: 50, fame: 20, learn: 40, strat: 50, favor: 20, right: 10, life: 90 }, faction: Factions.YAN },
+        { id: 2, name: "清流新秀", title: "翰林院编修", difficulty: "普通", stats: { power: 30, wealth: 20, fame: 50, learn: 70, strat: 40, favor: 20, right: 30, life: 90 }, faction: Factions.QING },
+        { id: 3, name: "浙江小吏", title: "淳安知县", difficulty: "地狱", stats: { power: 10, wealth: 10, fame: 30, learn: 30, strat: 30, favor: 5, right: 40, life: 80 }, faction: Factions.NONE },
+        { id: 4, name: "锦衣卫百户", title: "北镇抚司", difficulty: "普通", stats: { power: 40, wealth: 30, fame: 10, learn: 20, strat: 60, favor: 30, right: 10, life: 95 }, faction: Factions.IMPERIAL },
+        { id: 5, name: "军中参将", title: "抗倭将领", difficulty: "普通", stats: { power: 35, wealth: 15, fame: 40, learn: 20, strat: 30, favor: 25, right: 20, life: 100, combat: 70 }, faction: Factions.PRAGMATIC },
+        { id: 6, name: "司礼监秉笔", title: "内廷太监", difficulty: "困难", stats: { power: 20, wealth: 10, fame: 5, learn: 15, strat: 45, favor: 50, right: 10, life: 85 }, faction: Factions.IMPERIAL },
+        { id: 7, name: "商贾之子", title: "沈一石学徒", difficulty: "地狱", stats: { power: 5, wealth: 70, fame: 15, learn: 35, strat: 50, favor: 0, right: 10, life: 80 }, faction: Factions.NONE },
+        { id: 8, name: "海瑞同乡", title: "举人", difficulty: "噩梦", stats: { power: 5, wealth: 5, fame: 40, learn: 60, strat: 20, favor: 0, right: 80, life: 90 }, faction: Factions.LONELY }
+    ];
+
+    const Talents = [
+        { name: "八面玲珑", desc: "社交成功率+20%" },
+        { name: "过目不忘", desc: "学识成长翻倍" },
+        { name: "命硬", desc: "致死事件存活率30%" },
+        { name: "笔锋如刀", desc: "上疏成功率+25%" },
+        { name: "商贾头脑", desc: "经商收益翻倍" },
+        { name: "孤星照命", desc: "无派系，全属性+10" }
+    ];
+
+    // 多阶段事件库 - 每个选项可以触发后续选择
+    const MainEvents = [
+        {
+            id: "intro",
+            text: "嘉靖三十九年冬，京师大雪。你怀着忐忑的心情踏入仕途。紫禁城的红墙在雪色中显得格外肃杀。",
+            choices: [
+                { 
+                    text: "深呼吸，迈步向前", 
+                    effect: { life: 5 },
+                    next: {
+                        text: "你走进衙门，一位老吏迎上来打量着你。「新来的大人，可要打点一二？」",
+                        choices: [
+                            { text: "给他一些银两，请他指点门路", effect: { wealth: -10, strat: 10 }, next: {
+                                text: "老吏收下银子，压低声音：「大人，这衙门里水深得很。您想先了解什么？」",
+                                choices: [
+                                    { text: "打听各位上司的喜好", effect: { strat: 5, favor: 3 } },
+                                    { text: "了解衙门里的派系关系", effect: { strat: 8 } },
+                                    { text: "询问最近有什么要紧的差事", effect: { power: 3 } }
+                                ]
+                            }},
+                            { text: "摆出官威，呵斥他胆敢索贿", effect: { right: 10, fame: 5 } },
+                            { text: "不动声色，先观察再说", effect: { strat: 5 } }
+                        ]
+                    }
+                },
+                { 
+                    text: "感叹前路艰难，驻足片刻", 
+                    effect: { strat: 5 },
+                    next: {
+                        text: "一位年轻官员走过来，自称是同科进士。「兄台也是新任职？不如一同入内？」",
+                        choices: [
+                            { text: "欣然同往，结交同僚", effect: { fame: 5 }, next: {
+                                text: "你们边走边聊，他突然问：「不知兄台是哪位大人的门生？」",
+                                choices: [
+                                    { text: "如实相告自己的背景", effect: { fame: 3 } },
+                                    { text: "含糊其辞，不愿透露", effect: { strat: 5 } },
+                                    { text: "反问他的背景", effect: { strat: 3 } }
+                                ]
+                            }},
+                            { text: "婉拒，独自前往", effect: { strat: 3 } }
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            id: "finance_meeting",
+            text: "御前财政会议召开。严党与清流为了国库亏空争得面红耳赤。嘉靖帝在帷幕后静听。",
+            choices: [
+                { 
+                    text: "支持严嵩改稻为桑", 
+                    effect: { favor: -5, wealth: 5, right: -5 }, 
+                    req: { faction: Factions.YAN },
+                    next: {
+                        text: "严嵩微微点头，会后严世蕃找到你：「小阁老记住你了。浙江的差事，你想不想去？」",
+                        choices: [
+                            { text: "欣然领命，表忠心", effect: { power: 10, right: -10 }, next: {
+                                text: "严世蕃露出满意的笑容：「好。不过去之前，你需要先做一件事……」",
+                                choices: [
+                                    { text: "不管什么事都答应", effect: { power: 5, right: -15 } },
+                                    { text: "先问清楚是什么事", effect: { strat: 5 } },
+                                    { text: "表示需要考虑考虑", effect: { strat: 3, power: -5 } }
+                                ]
+                            }},
+                            { text: "推说自己资历尚浅", effect: { strat: 5 } },
+                            { text: "提出条件：要实权不要虚职", effect: { power: 5, strat: 5 } }
+                        ]
+                    }
+                },
+                { 
+                    text: "支持徐阶暂缓推行", 
+                    effect: { favor: -5, fame: 5, right: 5 }, 
+                    req: { faction: Factions.QING },
+                    next: {
+                        text: "散会后，徐阶的幕僚悄悄递给你一张纸条：「徐阁老请你去书房一叙。」",
+                        choices: [
+                            { text: "立即前往", effect: { fame: 5 }, next: {
+                                text: "徐阶开门见山：「你觉得严党还能撑多久？」",
+                                choices: [
+                                    { text: "「三五年内必倒」（直言判断）", effect: { strat: 10, fame: 5 } },
+                                    { text: "「学生不敢妄议」（谨慎回答）", effect: { strat: 5 } },
+                                    { text: "「全凭阁老定夺」（表忠心）", effect: { fame: 3, favor: 3 } }
+                                ]
+                            }},
+                            { text: "假装没看到纸条", effect: { strat: 3 } },
+                            { text: "先打听徐阶最近的动向", effect: { strat: 5 } }
+                        ]
+                    }
+                },
+                { 
+                    text: "保持沉默，观察风向", 
+                    effect: { strat: 5, favor: -2 },
+                    next: {
+                        text: "会后，一位锦衣卫凑过来：「大人好沉得住气。要不要听听西苑的风声？」",
+                        choices: [
+                            { text: "给他银子，打听消息", effect: { wealth: -15, strat: 10 } },
+                            { text: "冷淡拒绝", effect: { right: 5 } },
+                            { text: "反问他为何主动搭话", effect: { strat: 8 } }
+                        ]
+                    }
+                },
+                { 
+                    text: "直言浙江百姓疾苦", 
+                    effect: { fame: 10, favor: -15, power: -5, right: 10 }, 
+                    req: { right: 40 },
+                    next: {
+                        text: "嘉靖帝皱眉，朝堂一片寂静。退朝后，吕芳叫住你：「年轻人，话说得太直了……」",
+                        choices: [
+                            { text: "「公公教训得是，下官鲁莽」", effect: { favor: 5, right: -5 } },
+                            { text: "「臣只是据实而言」", effect: { right: 10, favor: -10 } },
+                            { text: "沉默不语", effect: { strat: 3 } }
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            id: "shen_yishi",
+            text: "江南首富沈一石请众官听曲。他看似富可敌国，实则如履薄冰。席间丝竹悠扬，美酒佳肴。",
+            choices: [
+                { 
+                    text: "欣然前往，结交豪商", 
+                    effect: { wealth: 10, right: -5 },
+                    next: {
+                        text: "沈一石单独请你到后厅：「大人，我有一事相求。浙江的丝绸生意，需要有人在朝中说话……」",
+                        choices: [
+                            { text: "问他需要什么帮助", effect: { strat: 5 }, next: {
+                                text: "沈一石叹息：「严党要我出钱填国库的窟窿，否则……大人能否在御前美言几句？」",
+                                choices: [
+                                    { text: "答应帮忙，收下重礼", effect: { wealth: 30, right: -20, favor: -10 } },
+                                    { text: "婉拒，但表示同情", effect: { fame: 5, right: 5 } },
+                                    { text: "警告他小心行事", effect: { strat: 5, right: 5 } }
+                                ]
+                            }},
+                            { text: "装聋作哑，推说喝多了", effect: { strat: 5 } },
+                            { text: "提醒他不要卷入党争", effect: { right: 5, fame: 5 } }
+                        ]
+                    }
+                },
+                { 
+                    text: "婉言谢绝，避嫌自保", 
+                    effect: { fame: 5, right: 5 },
+                    next: {
+                        text: "第二天，有人送来一个锦盒，里面是一千两银票。附信写道：「区区薄礼，不成敬意。」",
+                        choices: [
+                            { text: "退回银票，写信婉拒", effect: { right: 10, fame: 5 } },
+                            { text: "收下银票，不回信", effect: { wealth: 15, right: -10 } },
+                            { text: "将此事报告上司", effect: { right: 5, power: 3 } }
+                        ]
+                    }
+                },
+                { 
+                    text: "收受重礼，帮他周旋", 
+                    effect: { wealth: 30, favor: -10, right: -15 },
+                    next: {
+                        text: "你为沈一石在朝中活动。一日，锦衣卫突然登门：「有人举报大人收受贿赂……」",
+                        choices: [
+                            { text: "矢口否认", effect: { strat: 5 }, risk: 40 },
+                            { text: "承认并表示愿意退还", effect: { wealth: -30, right: 5 } },
+                            { text: "暗示自己有靠山", effect: { power: -5, strat: 5 } }
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            id: "flood_disaster",
+            text: "浙江九县洪水泛滥。有人说是天灾，有人说是人祸（毁堤淹田）。胡宗宪压力巨大。你收到了他的密信。",
+            choices: [
+                { 
+                    text: "协助胡宗宪赈灾", 
+                    effect: { fame: 10, right: 10, wealth: -5 },
+                    next: {
+                        text: "你赶赴浙江，满目疮痍。胡宗宪问你：「赈灾粮款不够，你有何良策？」",
+                        choices: [
+                            { text: "建议向富户借粮", effect: { strat: 5 }, next: {
+                                text: "富户们推三阻四。其中一人冷笑：「官府平日盘剥我们，今日倒来借粮？」",
+                                choices: [
+                                    { text: "好言相劝，晓以大义", effect: { fame: 5, right: 5 } },
+                                    { text: "以官威压之", effect: { power: 5, fame: -10 } },
+                                    { text: "许诺事后减税", effect: { wealth: 10, strat: 5 } }
+                                ]
+                            }},
+                            { text: "上疏朝廷请求拨款", effect: { fame: 5, favor: -5 } },
+                            { text: "自掏腰包先垫付", effect: { wealth: -20, fame: 15, right: 15 } }
+                        ]
+                    }
+                },
+                { 
+                    text: "按兵不动，听候指令", 
+                    effect: { favor: -5, right: -15, power: 5 },
+                    next: {
+                        text: "严世蕃的信到了：「不必多管浙江的事，倒严的风声越来越紧……」",
+                        choices: [
+                            { text: "遵命行事", effect: { power: 5, right: -10 } },
+                            { text: "私下打听「倒严」的消息", effect: { strat: 10 } },
+                            { text: "两边下注，暗中联络清流", effect: { strat: 15, right: -5 } }
+                        ]
+                    }
+                },
+                { 
+                    text: "上疏弹劾河道官员", 
+                    effect: { fame: 15, favor: 5, strat: -5 },
+                    next: {
+                        text: "你的奏折引起轩然大波。被弹劾的官员派人来威胁：「你最好收回奏折，否则……」",
+                        choices: [
+                            { text: "不为所动，继续追查", effect: { right: 15, fame: 10 }, risk: 30 },
+                            { text: "见好就收", effect: { strat: 5 } },
+                            { text: "暗中收集更多证据", effect: { strat: 10 } }
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            id: "hai_rui_memorial",
+            text: "海瑞上疏《治安疏》，直指嘉靖帝迷信道教、不理朝政。举朝震恐。嘉靖帝雷霆大怒，下令将海瑞打入死牢。",
+            choices: [
+                { 
+                    text: "联名弹劾海瑞", 
+                    effect: { favor: 15, right: -25, fame: -10 },
+                    next: {
+                        text: "嘉靖帝看了弹劾奏折，却沉默不语。徐阶私下对你说：「你可知道，陛下其实……」",
+                        choices: [
+                            { text: "「愿闻其详」", effect: { strat: 10 }, next: {
+                                text: "徐阶压低声音：「陛下说海瑞可比比干。你这份奏折，怕是弄巧成拙了。」",
+                                choices: [
+                                    { text: "请求徐阶指点迷津", effect: { strat: 5, fame: -5 } },
+                                    { text: "表示愿意将功补过", effect: { right: 5 } },
+                                    { text: "装作若无其事", effect: { strat: 3 } }
+                                ]
+                            }},
+                            { text: "装作没听到", effect: { strat: 3 } },
+                            { text: "表示自己只是顺应圣意", effect: { favor: 5, right: -5 } }
+                        ]
+                    }
+                },
+                { 
+                    text: "暗中保护海瑞家眷", 
+                    effect: { right: 15, favor: -10, wealth: -10 },
+                    next: {
+                        text: "你派人将海瑞的母亲和妻儿接出京城。途中遭遇锦衣卫盘查：「这几个人是谁？」",
+                        choices: [
+                            { text: "谎称是自己的远房亲戚", effect: { strat: 5 }, risk: 20 },
+                            { text: "亮出官凭，强行通过", effect: { power: -5, right: 10 } },
+                            { text: "贿赂锦衣卫", effect: { wealth: -10, strat: 5 } }
+                        ]
+                    }
+                },
+                { 
+                    text: "私下探监，与海瑞一叙", 
+                    effect: { right: 20, favor: -15 },
+                    next: {
+                        text: "海瑞在狱中神色平静：「你来做什么？来劝我认罪？」",
+                        choices: [
+                            { text: "「海公高义，我是来表敬意的」", effect: { right: 10, fame: 10 } },
+                            { text: "「我想知道，你为何不怕死？」", effect: { strat: 10, right: 5 } },
+                            { text: "「朝中还有人想救你……」", effect: { right: 5 }, next: {
+                                text: "海瑞摇头：「不必了。我海瑞上这道疏，就没想过活着出去。只盼陛下能醒悟。」",
+                                choices: [
+                                    { text: "「海公放心，我会继续努力」", effect: { right: 15, fame: 5 } },
+                                    { text: "沉默，躬身行礼而退", effect: { right: 10, strat: 5 } },
+                                    { text: "「若有来世，愿效海公」", effect: { right: 20 } }
+                                ]
+                            }}
+                        ]
+                    }
+                },
+                { 
+                    text: "称病不出，明哲保身", 
+                    effect: { power: -5, strat: 5, right: -5 },
+                    next: {
+                        text: "你在家中闭门不出。夜里，有人投了一封匿名信：「明日朝会有大事，君宜早做打算。」",
+                        choices: [
+                            { text: "不理会，继续装病", effect: { strat: 3 } },
+                            { text: "打听是谁送的信", effect: { strat: 8 } },
+                            { text: "明日抱病上朝", effect: { life: -5, strat: 5 } }
+                        ]
+                    }
+                }
+            ]
+        }
+    ];
+
+    // 状态管理
+    let gameState = {
+        turn: 1,
+        year: 39,
+        season: 0, // 0冬, 1春, 2夏, 3秋
+        stats: {},
+        inventory: [],
+        log: [],
+        currentEventIndex: 0,
+        charId: null,
+        talents: [],
+        historyInsight: 0 // 重生属性
+    };
+
+    // --- 初始化与核心逻辑 ---
+
+    function init() {
+        renderCharSelection();
+        rotateLoadingText();
+    }
+
+    function rotateLoadingText() {
+        const texts = [
+            "嘉靖：「朕的江山，朕的子民，都是朕的棋子。」",
+            "严嵩：「皇上要的不是对错，是态度。」",
+            "海瑞：「天下人不直陛下久矣！」",
+            "胡宗宪：「仗要打，田要种，老百姓的日子要过下去。」",
+            "吕芳：「在这紫禁城里，没有谁是干净的。」"
+        ];
+        let idx = 0;
+        setInterval(() => {
+            const el = document.getElementById('loading-text');
+            el.style.opacity = 0;
+            setTimeout(() => {
+                idx = (idx + 1) % texts.length;
+                el.innerText = texts[idx];
+                el.style.opacity = 1;
+            }, 500);
+        }, 4000);
+    }
+
+    function renderCharSelection() {
+        const grid = document.getElementById('char-selection');
+        grid.innerHTML = '';
+        CharacterBackgrounds.forEach(char => {
+            const card = document.createElement('div');
+            card.className = 'char-card';
+            card.innerHTML = `
+                <h3>${char.name}</h3>
+                <p>职位：${char.title}</p>
+                <p>难度：<span style="color:${getDiffColor(char.difficulty)}">${char.difficulty}</span></p>
+                <p>派系：${char.faction}</p>
+            `;
+            card.onclick = () => selectChar(char.id, card);
+            grid.appendChild(card);
+        });
+    }
+
+    function getDiffColor(diff) {
+        if(diff === '噩梦') return '#8f1e1e';
+        if(diff === '地狱') return '#c0392b';
+        if(diff === '困难') return '#d35400';
+        return '#27ae60';
+    }
+
+    function selectChar(id, domElement) {
+        // UI update
+        document.querySelectorAll('.char-card').forEach(c => {
+            c.style.borderColor = 'var(--text-color)';
+            c.style.background = 'transparent';
+        });
+        domElement.style.borderColor = 'var(--accent-gold)';
+        domElement.style.background = 'rgba(212, 175, 55, 0.1)';
+
+        gameState.charId = id;
+        
+        // Randomize talents
+        const t1 = Talents[Math.floor(Math.random() * Talents.length)];
+        let t2 = Talents[Math.floor(Math.random() * Talents.length)];
+        while(t1 === t2) t2 = Talents[Math.floor(Math.random() * Talents.length)];
+        
+        gameState.talents = [t1, t2];
+        
+        const talentDiv = document.getElementById('talent-display');
+        talentDiv.innerHTML = `已获得天赋：<b>${t1.name}</b>、${t2.name}`;
+        
+        document.getElementById('start-btn').style.display = 'inline-block';
+    }
+
+    function startGame() {
+        const charData = CharacterBackgrounds.find(c => c.id === gameState.charId);
+        
+        // Reset & Init Stats
+        gameState.stats = { ...charData.stats };
+        gameState.turn = 1;
+        gameState.year = 39;
+        gameState.season = 0; // 冬
+        gameState.log = [];
+        gameState.currentEventIndex = 0;
+        
+        // Apply rebirth bonus
+        if (gameState.historyInsight > 0) {
+            gameState.stats.strat += gameState.historyInsight;
+            addLog(`【前世记忆】你保留了 ${gameState.historyInsight} 点谋略。`);
+        }
+
+        // UI Switch
+        document.getElementById('start-screen').style.display = 'none';
+        document.getElementById('game-screen').style.display = 'flex';
+        
+        updateHeader();
+        renderStats();
+        loadNextEvent();
+    }
+
+    // --- 游戏循环 ---
+
+    function updateHeader() {
+        const seasons = ['冬', '春', '夏', '秋'];
+        document.getElementById('game-time').innerText = `嘉靖${39 + Math.floor(gameState.turn / 4)}年·${seasons[gameState.season]}`;
+        
+        const char = CharacterBackgrounds.find(c => c.id === gameState.charId);
+        document.getElementById('player-title').innerText = char.title; // Title doesn't upgrade in this simple version
+    }
+
+    function loadNextEvent() {
+        // Check death conditions first
+        if (checkGameOver()) return;
+
+        // Determine event type (Main Story vs Random)
+        // Here we simply iterate through MainEvents for demo
+        if (gameState.currentEventIndex < MainEvents.length) {
+            const eventData = MainEvents[gameState.currentEventIndex];
+            renderEvent(eventData);
+        } else {
+            // Infinite random mode if main story ends (not implemented fully, just end game)
+            endGame("时代终结", "你安然度过了嘉靖晚年，见证了王朝的黄昏。");
+        }
+    }
+
+    function renderEvent(eventData) {
+        const container = document.getElementById('options-container');
+        container.innerHTML = ''; // Clear options
+        
+        // Typewriter text
+        const textBox = document.getElementById('event-text');
+        textBox.innerHTML = '';
+        textBox.classList.add('cursor');
+        
+        let i = 0;
+        const speed = 30; // ms
+        
+        function typeWriter() {
+            if (i < eventData.text.length) {
+                textBox.innerHTML += eventData.text.charAt(i);
+                i++;
+                setTimeout(typeWriter, speed);
+            } else {
+                textBox.classList.remove('cursor');
+                renderOptions(eventData.choices);
+            }
+        }
+        typeWriter();
+    }
+
+    // 渲染事件链（后续选择）
+    function renderChainEvent(chainData) {
+        const container = document.getElementById('options-container');
+        container.innerHTML = ''; // Clear options
+        
+        // 更新属性显示
+        renderStats();
+        
+        // Typewriter text for chain event
+        const textBox = document.getElementById('event-text');
+        textBox.innerHTML = '';
+        textBox.classList.add('cursor');
+        
+        let i = 0;
+        const speed = 25; // 稍快一点
+        
+        function typeWriter() {
+            if (i < chainData.text.length) {
+                textBox.innerHTML += chainData.text.charAt(i);
+                i++;
+                setTimeout(typeWriter, speed);
+            } else {
+                textBox.classList.remove('cursor');
+                renderOptions(chainData.choices);
+            }
+        }
+        typeWriter();
+    }
+
+    function renderOptions(choices) {
+        const container = document.getElementById('options-container');
+        container.innerHTML = '';
+        
+        choices.forEach((choice, idx) => {
+            // Check requirements
+            let locked = false;
+            if (choice.req) {
+                if (choice.req.faction) {
+                    const charFaction = CharacterBackgrounds.find(c => c.id === gameState.charId).faction;
+                    if (charFaction !== choice.req.faction) locked = true;
+                }
+                if (choice.req.right && gameState.stats.right < choice.req.right) locked = true;
+            }
+
+            const btn = document.createElement('button');
+            btn.className = `option-btn ${locked ? 'disabled' : ''}`;
+            btn.innerHTML = `
+                ${choice.text}
+                <span class="stat-preview">
+                    ${formatEffect(choice.effect)}
+                </span>
+            `;
+            
+            if (!locked) {
+                btn.onclick = () => handleChoice(choice);
+            }
+            
+            container.appendChild(btn);
+        });
+    }
+
+    function formatEffect(effect) {
+        if (!effect) return '';
+        const map = { power: '权势', wealth: '财富', fame: '声望', right: '正气', favor: '圣眷', life: '生命', strat: '谋略' };
+        let html = '';
+        for (let key in effect) {
+            if (key === 'risk') continue;
+            const val = effect[key];
+            const sign = val > 0 ? '+' : '';
+            const colorClass = val > 0 ? 'val-up' : 'val-down'; // In this game context, usually Green is good, but for Corruption maybe Red is good? Let's stick to standard game logic: Up is good/gain. But in "Officialdom", increasing "Corruption" might be bad but effective. Simplifying: Just color changes.
+            html += `<span style="margin-left:5px; color:${val>0?'#c0392b':'#27ae60'}">${map[key] || key} ${sign}${val}</span>`;
+        }
+        return html;
+    }
+
+    function handleChoice(choice) {
+        // Apply effects
+        if (choice.effect) {
+            applyStatChanges(choice.effect);
+        }
+
+        // Log
+        addLog(`选择了：${choice.text}`);
+
+        // 显示结果解释
+        showResultExplanation(choice);
+
+        // 检查是否有后续事件链（多阶段选择）
+        if (choice.next) {
+            // 延迟后显示后续事件，让玩家看到解释
+            setTimeout(() => {
+                renderChainEvent(choice.next);
+            }, 2500);
+            return;
+        }
+
+        // 没有后续事件，进入下一个主线事件
+        gameState.currentEventIndex++;
+        gameState.turn++;
+        gameState.season = (gameState.season + 1) % 4;
+        
+        updateHeader();
+        
+        // 延迟后加载下一事件，让玩家看到解释
+        setTimeout(() => {
+            loadNextEvent();
+        }, 2500);
+    }
+
+    // 显示结果解释
+    function showResultExplanation(choice) {
+        const eventArea = document.getElementById('event-area');
+        
+        // 生成效果说明文本
+        let effectText = '';
+        if (choice.effect) {
+            const statNames = { 
+                power: '权势', wealth: '财富', fame: '声望', 
+                learn: '学识', strat: '谋略', favor: '圣眷', 
+                right: '正气', life: '生命' 
+            };
+            const changes = [];
+            for (let key in choice.effect) {
+                if (key === 'risk') continue;
+                const val = choice.effect[key];
+                const name = statNames[key] || key;
+                changes.push(`${name} ${val > 0 ? '+' : ''}${val}`);
+            }
+            effectText = changes.join('，');
+        }
+
+        // 生成解释原因（根据选项自动生成或使用预设）
+        let reason = choice.reason || generateReason(choice);
+
+        // 创建解释面板
+        const explanationDiv = document.createElement('div');
+        explanationDiv.className = 'result-explanation';
+        explanationDiv.innerHTML = `
+            <div class="explanation-header">📜 此番抉择之果</div>
+            <div class="explanation-choice">「${choice.text}」</div>
+            <div class="explanation-effects">${effectText || '（无属性变化）'}</div>
+            <div class="explanation-reason">${reason}</div>
+            <div class="explanation-hint">片刻后继续...</div>
+        `;
+        
+        // 添加到事件区域
+        eventArea.appendChild(explanationDiv);
+        
+        // 动画显示
+        setTimeout(() => explanationDiv.classList.add('show'), 100);
+        
+        // 2秒后移除
+        setTimeout(() => {
+            explanationDiv.classList.remove('show');
+            setTimeout(() => explanationDiv.remove(), 300);
+        }, 2200);
+    }
+
+    // 根据选项效果自动生成解释
+    function generateReason(choice) {
+        const effect = choice.effect || {};
+        const reasons = [];
+        
+        // 根据不同属性变化生成对应的解释
+        if (effect.power > 0) reasons.push('此举让你在官场站稳了脚跟，权势有所增长');
+        if (effect.power < 0) reasons.push('此举得罪了某些人，你的权势受损');
+        
+        if (effect.wealth > 0) reasons.push('你的荷包鼓了起来');
+        if (effect.wealth < 0) reasons.push('银两如流水般花了出去');
+        
+        if (effect.fame > 0) reasons.push('你的名声在士林中传开，声望提升');
+        if (effect.fame < 0) reasons.push('此举有损你的清名');
+        
+        if (effect.learn > 0) reasons.push('你从中学到了不少东西');
+        
+        if (effect.strat > 0) reasons.push('你对官场的门道又多了几分领悟');
+        if (effect.strat < 0) reasons.push('此举过于鲁莽，显得不够老练');
+        
+        if (effect.favor > 0) reasons.push('圣上对你多了几分好感');
+        if (effect.favor < 0) reasons.push('此举恐怕不合圣意，需小心行事');
+        
+        if (effect.right > 0) reasons.push('你坚守了内心的道义，正气凛然');
+        if (effect.right < 0) reasons.push('此举有违本心，但官场之中身不由己');
+        
+        if (effect.life > 0) reasons.push('心情舒畅，身体康健');
+        if (effect.life < 0) reasons.push('劳心费神，身体有所损耗');
+
+        if (reasons.length === 0) {
+            return '这是一个谨慎的选择，暂时没有明显的得失。';
+        }
+        
+        return reasons.join('；') + '。';
+    }
+
+    function applyStatChanges(effect) {
+        for (let key in effect) {
+            if (key === 'risk') {
+                if (Math.random() < 0.3) {
+                    // Risk realized (simplified)
+                    gameState.stats.power -= 10;
+                    showFloatingText("东厂注意到你了 (权势-10)", "stats-container");
+                }
+                continue;
+            }
+            const val = effect[key];
+            if (gameState.stats[key] !== undefined) {
+                gameState.stats[key] += val;
+                // Clamp
+                if (gameState.stats[key] > 100) gameState.stats[key] = 100;
+                if (gameState.stats[key] < 0) gameState.stats[key] = 0;
+                
+                // Animation
+                const sign = val > 0 ? '+' : '';
+                const color = val > 0 ? '#c0392b' : '#27ae60'; 
+                showFloatingText(`${sign}${val}`, document.getElementById(`stat-${key}`), color);
+            }
+        }
+        renderStats();
+    }
+
+    function showFloatingText(text, targetEl, color = '#c0392b') {
+        const rect = targetEl.getBoundingClientRect();
+        const floater = document.createElement('div');
+        floater.className = 'floating-text';
+        floater.innerText = text;
+        floater.style.color = color;
+        floater.style.left = (rect.left + rect.width - 30) + 'px'; // Near the value
+        floater.style.top = rect.top + 'px';
+        
+        document.body.appendChild(floater);
+        setTimeout(() => floater.remove(), 1500);
+    }
+
+    function renderStats() {
+        const stats = gameState.stats;
+        const container = document.getElementById('stats-container');
+        
+        const map = { 
+            power: '权势', wealth: '财富', fame: '声望', 
+            learn: '学识', strat: '谋略', favor: '圣眷', 
+            right: '正气', life: '生命' 
+        };
+        
+        let html = '';
+        for (let key in map) {
+            const val = stats[key];
+            const pct = val + '%';
+            html += `
+                <div class="stat-row" id="stat-${key}">
+                    <div class="stat-label">${map[key]}</div>
+                    <div class="progress-bg">
+                        <div class="progress-fill" style="width:${pct}; background:${val < 20 ? '#e74c3c' : 'var(--accent-gold)'}"></div>
+                    </div>
+                    <div class="stat-value">${val}</div>
+                </div>
+            `;
+        }
+        container.innerHTML = html;
+    }
+
+    function addLog(msg) {
+        const time = document.getElementById('game-time').innerText;
+        gameState.log.push(`[${time}] ${msg}`);
+    }
+
+    // --- 存档与系统 ---
+
+    function saveGame() {
+        localStorage.setItem('ming1566_save', JSON.stringify(gameState));
+        addLog("存档成功");
+        alert("存档成功");
+    }
+
+    function loadGame() {
+        const save = localStorage.getItem('ming1566_save');
+        if (save) {
+            gameState = JSON.parse(save);
+            document.getElementById('start-screen').style.display = 'none';
+            document.getElementById('game-screen').style.display = 'flex';
+            renderStats();
+            updateHeader();
+            // Refresh current event text immediately
+            if(gameState.currentEventIndex > 0 && gameState.currentEventIndex <= MainEvents.length) {
+                 const eventData = MainEvents[gameState.currentEventIndex - 1]; // Resume logic needs refinement usually, here we just reload state
+                 // Ideally we just show "Continue" or re-render last event. For simplicity:
+                 document.getElementById('event-text').innerHTML = "存档读取完毕。请继续抉择。";
+                 renderOptions(MainEvents[gameState.currentEventIndex].choices); // Jump to next choices directly
+            } else {
+                loadNextEvent();
+            }
+            renderLog();
+        } else {
+            alert("没有找到存档");
+        }
+    }
+
+    function resetGame() {
+        if(confirm("确定要放弃当前进度重来吗？")) {
+            location.reload();
+        }
+    }
+
+    function checkGameOver() {
+        const s = gameState.stats;
+        let reason = null;
+        let title = "";
+
+        if (s.life <= 0) { title = "身死国灭"; reason = "你因过度操劳（或被人暗算），病逝于任上。"; }
+        else if (s.favor <= 0) { title = "诏狱之灾"; reason = "龙颜大怒，你被打入诏狱，生死未卜。"; }
+        else if (s.power <= 0) { title = "罢官归乡"; reason = "你被革去功名，黯然回乡。"; }
+        else if (s.wealth <= 0) { title = "家徒四壁"; reason = "抄家之日，雪满长安。"; }
+
+        if (reason) {
+            endGame(title, reason);
+            return true;
+        }
+        return false;
+    }
+
+    function endGame(title, desc) {
+        // Simple Game Over Screen logic
+        const container = document.getElementById('event-container');
+        container.innerHTML = `
+            <h2 style="color:var(--accent-red); text-align:center; margin-top:50px;">${title}</h2>
+            <p style="text-align:center; margin:20px;">${desc}</p>
+            <div style="text-align:center;">
+                <button class="btn" onclick="prepareRebirth()">保留记忆重开</button>
+                <button class="btn" onclick="location.reload()" style="margin-top:10px;">完全重置</button>
+            </div>
+        `;
+        document.getElementById('options-container').innerHTML = '';
+        
+        // Calculate rebirth bonus
+        gameState.historyInsight += Math.floor(gameState.stats.strat * 0.1);
+    }
+
+    function prepareRebirth() {
+        // Keep gameState.historyInsight, reset others implicitly by reloading to Start Screen but keeping logic
+        // Since we can't easily persist variable across reload without localStorage, we just reload.
+        // But for this SPA, let's just go back to start screen and clear current game state UI.
+        
+        // Save Insight to LocalStorage temporarily
+        localStorage.setItem('ming1566_insight', gameState.historyInsight);
+        
+        location.reload();
+    }
+    
+    // Check for rebirth bonus on load
+    window.onload = function() {
+        const insight = localStorage.getItem('ming1566_insight');
+        if(insight) {
+            // We would apply this if I had a global variable for it outside gameState.
+            // For now, assume gameState variable carries it if we didn't reload completely.
+        }
+        init();
+    };
+
+    // --- Modal Control ---
+    function showModal(id) {
+        document.getElementById(id).style.display = 'flex';
+        if(id === 'log-modal') renderLog();
+    }
+    function closeModal(id) {
+        document.getElementById(id).style.display = 'none';
+    }
+
+    function renderLog() {
+        const div = document.getElementById('game-log');
+        div.innerHTML = gameState.log.map(l => `<p>${l}</p>`).join('');
+    }
+
+</script>
+</body>
+</html>
